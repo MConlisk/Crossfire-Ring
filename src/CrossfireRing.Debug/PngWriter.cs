@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using CrossfireRing.Core.Rendering;
 
-namespace CrossfireRing.Headless;
+namespace CrossfireRing.Debug;
 
 /// <summary>
 /// Minimal PNG encoder: 8-bit RGBA, no interlacing, zlib from the BCL. Keeps the harness free of image libraries.

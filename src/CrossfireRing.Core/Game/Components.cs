@@ -66,6 +66,10 @@ public struct Bot
     public float JumpTimer;
     public float GoalX;
     public float NestHold;
+
+    /// <summary>Burst cadence: bots squeeze for a moment, then let off, instead of holding the trigger.</summary>
+    public float FireTimer;
+    public bool Firing;
     public int SeekNestId;
     public byte State;
     public byte Role;

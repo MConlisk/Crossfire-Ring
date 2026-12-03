@@ -85,8 +85,9 @@ public sealed class CtfSystem : ISystem
         ctf.ResetFlags();
         RespawnAll();
 
-        if (ctf.Score[team] >= 3)
+        if (ctf.Score[team] >= Tuning.CaptureScore)
         {
+            ctf.RoundWins[team]++;
             ctf.Announce($"{TeamName(team)} WINS THE ROUND", 4f);
             ctf.ResetTimer = 4f;
         }

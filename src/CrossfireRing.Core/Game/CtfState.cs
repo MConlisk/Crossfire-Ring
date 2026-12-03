@@ -11,6 +11,9 @@ public sealed class CtfState
     public readonly Entity[] Carrier = { Entity.Null, Entity.Null };
     public readonly int[] Score = new int[2];
 
+    /// <summary>Rounds won, kept across the score reset so a finished match still shows what happened.</summary>
+    public readonly int[] RoundWins = new int[2];
+
     public string Message = "CAPTURE THE FLAG";
     public float MessageTimer = 3f;
     public float ResetTimer;

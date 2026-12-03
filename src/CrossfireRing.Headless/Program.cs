@@ -1,55 +1,21 @@
 using CrossfireRing.Core;
 using CrossfireRing.Core.Ecs;
 using CrossfireRing.Core.Game;
-using CrossfireRing.Core.Game.Rendering;
 using CrossfireRing.Core.Input;
-using CrossfireRing.Core.Rendering;
 
 namespace CrossfireRing.Headless;
 
 /// <summary>
-/// Drives the real simulation with no graphics device. By default it runs PASS/FAIL checks; with --png it
-/// rasterizes frames through the same game renderers and writes PNGs, so the art, HUD and scope can be
-/// inspected on a machine that cannot open a window.
+/// Drives the real simulation with no graphics device: this is how the game is verified on a machine that cannot
+/// open a window. Prints PASS/FAIL per check and exits non-zero if any check fails. Image capture lives in the
+/// separate debug project, so this harness and the game stay free of rasterizers.
 /// </summary>
 public static class Program
 {
     private const float Step = 1f / 60f;
-    private const int ViewWidth = 640;
-    private const int ViewHeight = 360;
-
     private static int _failures;
 
-    public static int Main(string[] args)
-    {
-        if (args.Length > 0 && args[0] is "--png" or "--render")
-            return RenderFrames(ParseRenderOptions(args));
-
-        if (args.Length > 0 && args[0] is "--help" or "-h")
-        {
-            PrintUsage();
-            return 0;
-        }
-
-        RunChecks();
-        return _failures == 0 ? 0 : 1;
-    }
-
-    private static void PrintUsage() => Console.WriteLine("""
-        CROSSFIRE RING headless harness
-
-          dotnet run --project src/CrossfireRing.Headless
-              Run the simulation checks (exit code 1 on failure).
-
-          dotnet run --project src/CrossfireRing.Headless -- --png artifacts
-              Rasterize a world frame and a scope frame to artifacts/world.png and artifacts/scope.png.
-
-            --png <dir>     output directory (default: artifacts)
-            --scale <n>     nearest-neighbour upscale for viewing, 1-8 (default: 3)
-            --ticks <n>     simulation frames before the capture (default: 90)
-        """);
-
-    private static void RunChecks()
+    public static int Main()
     {
         CheckRingGeometry();
 
@@ -62,79 +28,7 @@ public static class Program
         CheckLongRun(simulation);
 
         Console.WriteLine(_failures == 0 ? "ALL CHECKS PASSED" : $"{_failures} CHECK(S) FAILED");
-    }
-
-    private sealed class RenderOptions
-    {
-        public string Directory = "artifacts";
-        public int Scale = 3;
-        public int Ticks = 90;
-    }
-
-    private static RenderOptions ParseRenderOptions(string[] args)
-    {
-        var options = new RenderOptions();
-
-        for (int i = 0; i < args.Length; i++)
-        {
-            switch (args[i])
-            {
-                case "--png":
-                case "--render":
-                    if (i + 1 < args.Length) options.Directory = args[++i];
-                    break;
-                case "--scale":
-                    if (i + 1 < args.Length && int.TryParse(args[++i], out int scale))
-                        options.Scale = Math.Clamp(scale, 1, 8);
-                    break;
-                case "--ticks":
-                    if (i + 1 < args.Length && int.TryParse(args[++i], out int ticks))
-                        options.Ticks = Math.Max(0, ticks);
-                    break;
-            }
-        }
-
-        return options;
-    }
-
-    /// <summary>Runs the game for real, then captures the two views a player sees: the world and the scope.</summary>
-    private static int RenderFrames(RenderOptions options)
-    {
-        var simulation = new GameSimulation(LevelFactory.Create());
-        simulation.Populate();
-
-        for (int tick = 0; tick < options.Ticks; tick++)
-        {
-            simulation.SetLocalInput(InputState.Empty);
-            simulation.Tick(Step);
-        }
-
-        var worldRenderer = new WorldRenderer();
-        var hudRenderer = new HudRenderer(worldRenderer);
-        var pointer = new Vec2(ViewWidth * 0.5f, ViewHeight * 0.55f);
-
-        var world = new ImageRenderer(ViewWidth, ViewHeight, ColorRgba.Black);
-        worldRenderer.Draw(world, simulation, simulation.WorldCamera(ViewWidth, ViewHeight));
-        hudRenderer.Draw(world, simulation, pointer, false);
-        Save(options, "world.png", world);
-
-        bool sniping = TryEnterNest(simulation, debug: false);
-        Console.WriteLine(sniping
-            ? "  local soldier is set up in a nest: scope view is live"
-            : "  no nest reached: scope view rendered anyway");
-
-        var scope = new ImageRenderer(ViewWidth, ViewHeight, ColorRgba.Black);
-        hudRenderer.Draw(scope, simulation, pointer, true);
-        Save(options, "scope.png", scope);
-
-        return 0;
-    }
-
-    private static void Save(RenderOptions options, string name, ImageRenderer image)
-    {
-        string path = Path.Combine(options.Directory, name);
-        PngWriter.Save(path, image.ViewWidth, image.ViewHeight, image.Pixels, options.Scale);
-        Console.WriteLine($"wrote {path} ({image.ViewWidth * options.Scale}x{image.ViewHeight * options.Scale})");
+        return _failures == 0 ? 0 : 1;
     }
 
     private static void CheckRingGeometry()
@@ -197,7 +91,7 @@ public static class Program
             simulation.Tick(Step);
         }
 
-        var aim = simulation.ScopeCamera(ViewWidth, ViewHeight).ScreenToWorld(new Vec2(360f, 150f));
+        var aim = simulation.ScopeCamera(640, 360).ScreenToWorld(new Vec2(360f, 150f));
         simulation.SetLocalAim(aim);
         simulation.SetLocalInput(new InputState(0u, (uint)GameAction.Fire));
         simulation.Tick(Step);
@@ -209,7 +103,6 @@ public static class Program
         Report("scope aim stays inside the far-side window", scopeOffset < 300f);
     }
 
-    /// <summary>Shared by the nest check and the PNG capture, so both exercise the same walk-in path.</summary>
     private static bool TryEnterNest(GameSimulation simulation, bool debug)
     {
         var level = simulation.Level;
@@ -238,9 +131,7 @@ public static class Program
             if (debug)
             {
                 var found = level.FindNest(here, Level.LayerAtY(here.Y));
-                Console.WriteLine($"  [dbg] at ({here.X:0},{here.Y:0}) target x={target.Stand.X:0} " +
-                    $"found={(found.HasValue ? found.Value.Name : "none")} nestId={target.Id} " +
-                    $"sniping={simulation.LocalSniping}");
+                Console.WriteLine($"  [dbg] at ({here.X:0},{here.Y:0}) found={(found.HasValue ? found.Value.Name : "none")}");
             }
 
             if (simulation.LocalSniping) return true;

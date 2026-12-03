@@ -8,33 +8,47 @@ across the circle into the background.
 
 ```
 dotnet run --project src/CrossfireRing           # the game window
-dotnet run --project src/CrossfireRing.Headless  # headless simulation checks, exits non-zero on failure
+dotnet run --project src/CrossfireRing.Headless  # simulation checks, exits non-zero on failure
 ```
 
 Requires the .NET 8 SDK. MonoGame comes from NuGet (`MonoGame.Framework.DesktopGL`) and restores on build.
 No content pipeline: every sprite, tile and glyph is generated at runtime, so there is nothing to compile
 into `.xnb` files.
 
-## Looking at a frame without a GPU
+## Projects
 
-The desktop host needs a display and a GL context. For machines without one, the harness can rasterize the
-real frame on the CPU and write it as a PNG:
+| Project | Role |
+| --- | --- |
+| `CrossfireRing.Core` | Engine and game, no MonoGame reference. ECS, input, physics, rendering abstractions, simulation, renderers. |
+| `CrossfireRing` | MonoGame DesktopGL host: window, devices, texture upload, 640x360 surface scaled to the window. |
+| `CrossfireRing.Headless` | Runs the real simulation with no graphics device: ten assertions, no image code. |
+| `CrossfireRing.Debug` | **Developer tools only.** CPU rasterizer, PNG capture, sprite and glyph sheets, bot match statistics. |
+
+The debug project is deliberately outside the shipping path: nothing in Core, the host or the headless harness
+references it, and the solution maps it to Debug configuration only, so `dotnet build -c Release` never
+compiles or emits it.
+
+## Debug tools
 
 ```
-dotnet run --project src/CrossfireRing.Headless -- --png artifacts
-# wrote artifacts/world.png (1920x1080)
-# wrote artifacts/scope.png (1920x1080)
-
---png <dir>    output directory (default: artifacts)
---scale <n>    nearest-neighbour upscale for viewing, 1-8 (default: 3)
---ticks <n>    simulation frames to run before the capture (default: 90)
+dotnet run --project src/CrossfireRing.Debug -- --png artifacts     # world.png and scope.png
+dotnet run --project src/CrossfireRing.Debug -- --sheet artifacts   # sprites.png and font.png
+dotnet run --project src/CrossfireRing.Debug -- --match --ticks 36000
 ```
 
-`ImageRenderer` implements `IRenderer` against a pixel buffer, so the capture receives the same
-`WorldRenderer` and `HudRenderer` calls the window receives: same cameras, clip rects, sprites, tint and text.
-`PngWriter` is a small RGBA8 encoder using the BCL's zlib, so the harness needs no image library. The art
-itself lives in `Core/Rendering/SpriteArt.cs` and `GlyphFont`, and the MonoGame host uploads those bitmaps to
-textures, which is what keeps the two renderers drawing identical pixels.
+| Flag | Meaning |
+| --- | --- |
+| `--scale <n>` | frame upscale, 1-8 (default 3) |
+| `--sprite-scale <n>` | sprite sheet cell scale (default 8) |
+| `--glyph-scale <n>` | font sheet cell scale (default 6) |
+| `--ticks <n>` | frames before a capture (default 90); match length for `--match` (default 36000 = 10 min) |
+
+`--png` and `--match` call `ImageRenderer`, which implements `IRenderer` against a pixel buffer, so the capture
+receives exactly the `WorldRenderer` and `HudRenderer` calls the window receives: same cameras, clip rects,
+sprites, tint and text. `PngWriter` is a small RGBA8 encoder using the BCL's zlib, so no image library is
+needed. `--sheet` lays every sprite and glyph out at a large integer scale with labels, which is what to compare
+against reference art. `--match` reports kills, flag pickups, carrier deaths, captures, score, rounds won and
+live head-count, and exits non-zero if a bot-only match produces no capture.
 
 ## Controls
 
@@ -49,8 +63,8 @@ textures, which is what keeps the two renderers drawing identical pixels.
 
 ## Architecture
 
-Three projects, one direction of dependency: `CrossfireRing` (MonoGame host) -> `CrossfireRing.Core` <-
-`CrossfireRing.Headless`.
+One direction of dependency: `CrossfireRing` -> `CrossfireRing.Core` <- `CrossfireRing.Headless`, with
+`CrossfireRing.Debug` consuming Core as well.
 
 ### ECS (`Core/Ecs`)
 
@@ -79,11 +93,11 @@ duplicated at build time, which removes wrap special cases from the sweep entire
 ### Rendering (`Core/Rendering`, `Core/Game/Rendering`)
 
 `IRenderer` is the whole drawing surface the game knows: camera, clip, sprite, world rect, screen rect, line,
-text. `Core` never references MonoGame. Two backends implement it: `MonoGameRenderer` draws into a 640x360
-render target that the host point-scales to the window, and `ImageRenderer` (headless) rasterizes into a CPU
-buffer for PNG capture. `Camera2D` carries its own screen `Origin`, so the same world code can draw a view into
-a sub-rectangle such as the "your six" inset. The ring needs no wrap maths in the renderer: the draw loop
-emits three translated copies and lets the surface clip.
+text. `Core` never references MonoGame. `Core` owns the art as pixel data (`SpriteArt`, `GlyphFont`); the host
+uploads those bitmaps to textures and the debug project's `ImageRenderer` blits them directly, so both backends
+draw identical pixels. `Camera2D` carries its own screen `Origin`, which is how the same world code draws the
+"your six" inset into a sub-rectangle. The ring needs no wrap maths in the renderer: the draw loop emits three
+translated copies and lets the surface clip.
 
 ### Systems (schedule order)
 
@@ -102,21 +116,46 @@ emits three translated copies and lets the surface clip.
 - The cost is positional: you can only see the arc opposite your nest, so the nest you pick decides who you
   can shoot. While you are looking away, anyone walking up on the nest can simply shoot you, which is why the
   scope draws a "your six" inset of your own surroundings.
+- A round is first to 5 captures (`Tuning.CaptureScore`); round wins are tracked separately so a finished
+  round does not erase the match result.
+
+## Bots
+
+Bots hold no privileged state: they write the same `PlayerInput` bits a player does, and every system treats
+them identically. Their objective loop is intentionally small:
+
+- Attackers head for the enemy flag's *actual* position: the base while it sits at home, otherwise the carrier
+  or the drop point. Chasing a dropped flag is what makes contested matches resolve.
+- A carrier inverts its goal and runs the flag home, refuses to stop at nests, and keeps firing only at what is
+  in front of it.
+- Bots fire only with a clear bullet path and only at targets ahead on their route, in bursts rather than
+  holding the trigger. They never stop moving to trade shots.
+- Sniper-role bots pick a nest on their layer, hold it for 5-10 s (the hold timer runs while scoped), then push
+  to the flag and cycle back.
+- Ladder routing presses climb only once actually on the rungs, and the step probe samples two body heights so
+  a 7 px plank step still triggers a jump.
+
+Measured with `--match` (12 soldiers, no human input): a 10 minute match now produces ~17 pickups and 5
+captures and ends 3-2; 30 minutes produces 79 pickups, 20 captures, 2 round wins.
 
 ## Status
 
 Implemented: ring map with three layers and ladder routing, rifle combat, projectile physics, sniper nests,
 antipodal scope with hitscan and exposure, CTF pickup/return/capture/scoring, bot attackers and sniper bots,
-respawn, HUD and scope overlay, procedural pixel art and font, CPU rasterizer with PNG capture.
+respawn, HUD and scope overlay, procedural pixel art and font, CPU rasterizer with PNG capture and art sheets.
 
 Verified: the solution builds clean, `CrossfireRing.Headless` drives the real simulation (input to physics to
-combat to scoring) with ten assertions, and the PNG capture is how the art, HUD and scope layout were checked:
-that pass caught and fixed a blank "your six" inset (its camera drew in its own coordinate space, outside the
-clip rectangle) and two HUD collisions in the scope overlay.
+combat to scoring) with ten assertions, `--png` output is how the HUD and scope layout were checked (that pass
+found and fixed a blank "your six" inset and two HUD collisions), and `--match` is how the bot stalls were
+found and fixed: bots froze at rifle range, shot into wrecks, never left nests and never carried a flag home.
 
 The MonoGame window itself is still unverified here: this environment has no GPU or display, so the host exits
 while creating the graphics device. The software renderer reproduces the same draw calls, but it is not the
 GL path, so give the window a look on a machine with a real display.
+
+Art fidelity is also unchecked against reference material: the sheet renders a 16x28 soldier with helmet,
+plate carrier, backpack and rifle, but the palette is flat (no camo dithering) and the rifle has no separate
+suppressor, magazine or stock at this resolution.
 
 Not implemented: authoritative multiplayer/netcode (the simulation is already single-owner and fixed-step to
 make that the next step), sound, menus, sprite asset pipeline, pathfinding beyond direct routing, and

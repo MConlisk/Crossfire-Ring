@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Developer tooling only: CPU rasterization, PNG capture, sprite/glyph sheets and bot match statistics.
+    It consumes the production projects; nothing in them references it, and the solution only builds it in
+    Debug configuration, so shipping artifacts never contain these tools.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>CrossfireRing.Debug</AssemblyName>
+    <RootNamespace>CrossfireRing.Debug</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CrossfireRing.Core\CrossfireRing.Core.csproj" />
+  </ItemGroup>
+
+</Project>

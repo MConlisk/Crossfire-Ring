@@ -228,6 +228,9 @@ public static class GlyphFont
 
     private static readonly Dictionary<char, (int X, int Y)> Cells = new();
 
+    /// <summary>Every character the atlas contains, sorted, for tools that need to enumerate the font.</summary>
+    public static readonly char[] Characters = Rows.Keys.OrderBy(character => character).ToArray();
+
     public static readonly SpriteDef Atlas = BuildAtlas();
 
     public static bool TryGetCell(char character, out int x, out int y)

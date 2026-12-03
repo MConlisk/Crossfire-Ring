@@ -110,5 +110,5 @@ public static class Tuning
     public const float SniperExposure = 1.3f;
 
     public const float RespawnTime = 3f;
-    public const float CaptureScore = 3f;
+    public const float CaptureScore = 5f;
 }

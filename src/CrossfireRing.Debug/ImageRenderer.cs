@@ -1,7 +1,7 @@
 using CrossfireRing.Core;
 using CrossfireRing.Core.Rendering;
 
-namespace CrossfireRing.Headless;
+namespace CrossfireRing.Debug;
 
 /// <summary>
 /// CPU implementation of <see cref="IRenderer"/>: it receives the exact draw calls the MonoGame host issues and
