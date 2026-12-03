@@ -1,13 +1,5 @@
-# Build output
-[Bb]in/
-[Oo]bj/
-
-# IDE/user files
+bin/
+obj/
 .vs/
-.idea/
 *.user
 *.suo
-
-# OS files
-.DS_Store
-Thumbs.db
