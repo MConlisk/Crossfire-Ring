@@ -1,0 +1,41 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{7D5BA5F8-359B-4EAC-95BA-1A359244E051}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CrossfireRing.Core", "src\CrossfireRing.Core\CrossfireRing.Core.csproj", "{DA678FFD-3793-427A-97A8-9AB8DDD10269}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CrossfireRing.Headless", "src\CrossfireRing.Headless\CrossfireRing.Headless.csproj", "{A48AAD74-BA19-49E8-B2E5-250BFEBA837E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CrossfireRing", "src\CrossfireRing\CrossfireRing.csproj", "{5BDAAE54-7D3A-4E69-81B1-DF8C6F11145D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{DA678FFD-3793-427A-97A8-9AB8DDD10269}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DA678FFD-3793-427A-97A8-9AB8DDD10269}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DA678FFD-3793-427A-97A8-9AB8DDD10269}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DA678FFD-3793-427A-97A8-9AB8DDD10269}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A48AAD74-BA19-49E8-B2E5-250BFEBA837E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A48AAD74-BA19-49E8-B2E5-250BFEBA837E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A48AAD74-BA19-49E8-B2E5-250BFEBA837E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A48AAD74-BA19-49E8-B2E5-250BFEBA837E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5BDAAE54-7D3A-4E69-81B1-DF8C6F11145D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5BDAAE54-7D3A-4E69-81B1-DF8C6F11145D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5BDAAE54-7D3A-4E69-81B1-DF8C6F11145D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5BDAAE54-7D3A-4E69-81B1-DF8C6F11145D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{DA678FFD-3793-427A-97A8-9AB8DDD10269} = {7D5BA5F8-359B-4EAC-95BA-1A359244E051}
+		{A48AAD74-BA19-49E8-B2E5-250BFEBA837E} = {7D5BA5F8-359B-4EAC-95BA-1A359244E051}
+		{5BDAAE54-7D3A-4E69-81B1-DF8C6F11145D} = {7D5BA5F8-359B-4EAC-95BA-1A359244E051}
+	EndGlobalSection
+EndGlobal

@@ -7,13 +7,34 @@ across the circle into the background.
 ## Run
 
 ```
-dotnet run --project src/Roundabout.Desktop     # the game window
-dotnet run --project src/Roundabout.Headless    # headless simulation checks, exits non-zero on failure
+dotnet run --project src/CrossfireRing           # the game window
+dotnet run --project src/CrossfireRing.Headless  # headless simulation checks, exits non-zero on failure
 ```
 
 Requires the .NET 8 SDK. MonoGame comes from NuGet (`MonoGame.Framework.DesktopGL`) and restores on build.
 No content pipeline: every sprite, tile and glyph is generated at runtime, so there is nothing to compile
 into `.xnb` files.
+
+## Looking at a frame without a GPU
+
+The desktop host needs a display and a GL context. For machines without one, the harness can rasterize the
+real frame on the CPU and write it as a PNG:
+
+```
+dotnet run --project src/CrossfireRing.Headless -- --png artifacts
+# wrote artifacts/world.png (1920x1080)
+# wrote artifacts/scope.png (1920x1080)
+
+--png <dir>    output directory (default: artifacts)
+--scale <n>    nearest-neighbour upscale for viewing, 1-8 (default: 3)
+--ticks <n>    simulation frames to run before the capture (default: 90)
+```
+
+`ImageRenderer` implements `IRenderer` against a pixel buffer, so the capture receives the same
+`WorldRenderer` and `HudRenderer` calls the window receives: same cameras, clip rects, sprites, tint and text.
+`PngWriter` is a small RGBA8 encoder using the BCL's zlib, so the harness needs no image library. The art
+itself lives in `Core/Rendering/SpriteArt.cs` and `GlyphFont`, and the MonoGame host uploads those bitmaps to
+textures, which is what keeps the two renderers drawing identical pixels.
 
 ## Controls
 
@@ -28,7 +49,8 @@ into `.xnb` files.
 
 ## Architecture
 
-Three projects, one direction of dependency: `Roundabout.Desktop` -> `Roundabout.Core` <- `Roundabout.Headless`.
+Three projects, one direction of dependency: `CrossfireRing` (MonoGame host) -> `CrossfireRing.Core` <-
+`CrossfireRing.Headless`.
 
 ### ECS (`Core/Ecs`)
 
@@ -54,12 +76,14 @@ reach the simulation. `KeyboardState` is translated once in the host, and `BotBr
 so corners cannot tunnel. The three play areas are separate collision layers. Solids near the map seam are
 duplicated at build time, which removes wrap special cases from the sweep entirely.
 
-### Rendering (`Core/Rendering`)
+### Rendering (`Core/Rendering`, `Core/Game/Rendering`)
 
 `IRenderer` is the whole drawing surface the game knows: camera, clip, sprite, world rect, screen rect, line,
-text. `Core` never references MonoGame. `MonoGameRenderer` implements it against a 640x360 render target that
-the host point-scales to the window, which is what keeps the pixel art crisp. The ring needs no wrap maths in
-the renderer: the draw loop emits three translated copies and lets the surface clip.
+text. `Core` never references MonoGame. Two backends implement it: `MonoGameRenderer` draws into a 640x360
+render target that the host point-scales to the window, and `ImageRenderer` (headless) rasterizes into a CPU
+buffer for PNG capture. `Camera2D` carries its own screen `Origin`, so the same world code can draw a view into
+a sub-rectangle such as the "your six" inset. The ring needs no wrap maths in the renderer: the draw loop
+emits three translated copies and lets the surface clip.
 
 ### Systems (schedule order)
 
@@ -83,12 +107,16 @@ the renderer: the draw loop emits three translated copies and lets the surface c
 
 Implemented: ring map with three layers and ladder routing, rifle combat, projectile physics, sniper nests,
 antipodal scope with hitscan and exposure, CTF pickup/return/capture/scoring, bot attackers and sniper bots,
-respawn, HUD and scope overlay, procedural pixel art and font.
+respawn, HUD and scope overlay, procedural pixel art and font, CPU rasterizer with PNG capture.
 
-Verified: the solution builds clean, and `Roundabout.Headless` drives the real simulation (input to physics to
-combat to scoring) with ten assertions. The MonoGame window was not visually verified: this environment has no
-GPU or display, so the host exits while creating the graphics device. Expect to check the art and layout on a
-machine with a real display.
+Verified: the solution builds clean, `CrossfireRing.Headless` drives the real simulation (input to physics to
+combat to scoring) with ten assertions, and the PNG capture is how the art, HUD and scope layout were checked:
+that pass caught and fixed a blank "your six" inset (its camera drew in its own coordinate space, outside the
+clip rectangle) and two HUD collisions in the scope overlay.
+
+The MonoGame window itself is still unverified here: this environment has no GPU or display, so the host exits
+while creating the graphics device. The software renderer reproduces the same draw calls, but it is not the
+GL path, so give the window a look on a machine with a real display.
 
 Not implemented: authoritative multiplayer/netcode (the simulation is already single-owner and fixed-step to
 make that the next step), sound, menus, sprite asset pipeline, pathfinding beyond direct routing, and
